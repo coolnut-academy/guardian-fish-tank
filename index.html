@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Smart Aquarium Guardian</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Kanit', sans-serif;
+        }
+        
+        .water-animation {
+            background: linear-gradient(45deg, #0c4a6e, #0e7490, #164e63);
+            background-size: 400% 400%;
+            animation: waterFlow 4s ease-in-out infinite;
+        }
+        
+        @keyframes waterFlow {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+        
+        .fish-swim {
+            animation: swim 3s ease-in-out infinite;
+        }
+        
+        @keyframes swim {
+            0%, 100% { transform: translateX(0px) translateY(0px); }
+            50% { transform: translateX(10px) translateY(-5px); }
+        }
+        
+        .bubble {
+            animation: bubble 2s ease-in-out infinite;
+        }
+        
+        @keyframes bubble {
+            0% { transform: translateY(0px) scale(1); opacity: 0.7; }
+            50% { transform: translateY(-10px) scale(1.1); opacity: 1; }
+            100% { transform: translateY(-20px) scale(0.9); opacity: 0.3; }
+        }
+        
+        .quality-bar {
+            background: linear-gradient(90deg, #ef4444 0%, #f59e0b 50%, #10b981 100%);
+            height: 20px;
+            border-radius: 10px;
+            position: relative;
+        }
+        
+        .quality-indicator {
+            position: absolute;
+            top: -5px;
+            width: 30px;
+            height: 30px;
+            background: white;
+            border: 3px solid #1f2937;
+            border-radius: 50%;
+            transform: translateX(-50%);
+            transition: left 0.5s ease;
+        }
+        
+        .glass-effect {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(148, 163, 184, 0.3);
+        }
+        
+        .slider {
+            background: linear-gradient(to right, #1e293b 0%, #334155 50%, #475569 100%);
+        }
+        
+        .slider::-webkit-slider-thumb {
+            appearance: none;
+            height: 28px;
+            width: 28px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ffffff 0%, #e2e8f0 100%);
+            cursor: pointer;
+            border: 3px solid #0ea5e9;
+            box-shadow: 0 0 15px rgba(14, 165, 233, 0.6), 0 4px 8px rgba(0, 0, 0, 0.3);
+            transition: all 0.2s ease;
+        }
+        
+        .slider::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 20px rgba(14, 165, 233, 0.8), 0 6px 12px rgba(0, 0, 0, 0.4);
+        }
+        
+        .slider::-moz-range-thumb {
+            height: 28px;
+            width: 28px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ffffff 0%, #e2e8f0 100%);
+            cursor: pointer;
+            border: 3px solid #0ea5e9;
+            box-shadow: 0 0 15px rgba(14, 165, 233, 0.6), 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+        
+        .slider::-webkit-slider-track {
+            height: 12px;
+            border-radius: 6px;
+            background: linear-gradient(to right, #ef4444 0%, #f59e0b 50%, #10b981 100%);
+        }
+        
+        .slider::-moz-range-track {
+            height: 12px;
+            border-radius: 6px;
+            background: linear-gradient(to right, #ef4444 0%, #f59e0b 50%, #10b981 100%);
+        }
+        
+        .loading {
+            animation: pulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body class="min-h-screen water-animation">
+    <div id="loadingOverlay" class="fixed inset-0 bg-slate-900 bg-opacity-70 flex items-center justify-center z-50 hidden">
+        <div class="flex flex-col items-center">
+            <div class="animate-spin rounded-full h-16 w-16 border-t-4 border-blue-400 mb-4"></div>
+            <span class="text-white text-lg font-semibold">กำลังโหลดข้อมูล...</span>
+        </div>
+    </div>
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl md:text-6xl font-bold text-white mb-4 drop-shadow-lg">
+                🐠 The Smart Aquarium Guardian
+            </h1>
+            <p class="text-xl text-slate-100 drop-shadow">ระบบเฝ้าระวังตู้ปลาอัจฉริยะ</p>
+            <div class="mt-2 text-sm text-slate-200" id="dataStatus">
+                📊 เชื่อมต่อกับ Google Sheet: data water quality in fish tank
+            </div>
+        </div>
+
+        <!-- Main Dashboard -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+            <!-- Water Quality Panel -->
+            <div class="glass-effect rounded-3xl p-6 shadow-2xl">
+                <h2 class="text-2xl font-semibold text-white mb-6 flex items-center">
+                    💧 คุณภาพน้ำ
+                    <span class="ml-auto text-sm" id="lastUpdate">อัพเดทล่าสุด: --</span>
+                </h2>
+                
+                <div class="space-y-6">
+                    <!-- TDS Level -->
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-slate-100 font-medium">TDS (ppm)</span>
+                            <span class="text-white font-bold" id="tdsValue">--</span>
+                        </div>
+                        <div class="quality-bar">
+                            <div class="quality-indicator" id="tdsIndicator" style="left: 50%"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Temperature -->
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-slate-100 font-medium">อุณหภูมิ (°C)</span>
+                            <span class="text-white font-bold" id="tempValue">--</span>
+                        </div>
+                        <div class="quality-bar">
+                            <div class="quality-indicator" id="tempIndicator" style="left: 50%"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <button onclick="generateNewData()" class="w-full mt-6 bg-white bg-opacity-20 hover:bg-opacity-30 text-white font-semibold py-3 px-6 rounded-xl transition-all duration-300 backdrop-blur-sm flex items-center justify-center gap-2" id="updateBtn">
+                    <span id="refreshIcon" class="hidden animate-spin">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v6h6M20 20v-6h-6"></path>
+                        </svg>
+                    </span>
+                    <span id="refreshText">🔄 รีเฟรชข้อมูล</span>
+                </button>
+            </div>
+
+            <!-- Fish Health Panel -->
+            <div class="glass-effect rounded-3xl p-6 shadow-2xl">
+                <h2 class="text-2xl font-semibold text-white mb-6">🐟 สุขภาพปลา</h2>
+                
+                <div class="text-center mb-6">
+                    <div class="text-8xl mb-4 fish-swim" id="fishFace">😊</div>
+                    <div class="text-2xl font-semibold text-white mb-2" id="fishStatus">กำลังโหลด...</div>
+                    <div class="text-lg text-blue-100" id="fishHealth">รอข้อมูล</div>
+                </div>
+                
+                <!-- Health Metrics -->
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <div class="bg-slate-800 bg-opacity-60 rounded-xl p-4 text-center border border-slate-600">
+                        <div class="text-3xl mb-2">💪</div>
+                        <div class="text-slate-100 font-semibold">ความแข็งแรง</div>
+                        <div class="text-green-300 font-bold" id="strengthLevel">--%</div>
+                    </div>
+                    <div class="bg-slate-800 bg-opacity-60 rounded-xl p-4 text-center border border-slate-600">
+                        <div class="text-3xl mb-2">🏃</div>
+                        <div class="text-slate-100 font-semibold">ความกระฉับกระเฉง</div>
+                        <div class="text-green-300 font-bold" id="activityLevel">--%</div>
+                    </div>
+                </div>
+                
+                <!-- Bubbles Animation -->
+                <div class="flex justify-center space-x-2">
+                    <div class="w-3 h-3 bg-white bg-opacity-50 rounded-full bubble" style="animation-delay: 0s"></div>
+                    <div class="w-2 h-2 bg-white bg-opacity-40 rounded-full bubble" style="animation-delay: 0.5s"></div>
+                    <div class="w-4 h-4 bg-white bg-opacity-60 rounded-full bubble" style="animation-delay: 1s"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Prediction Control Panel -->
+        <div class="glass-effect rounded-3xl p-6 shadow-2xl mb-8">
+            <h2 class="text-2xl font-semibold text-white mb-6 flex items-center">
+                🔮 เครื่องมือพยากรณ์อนาคต
+            </h2>
+            
+            <div class="mb-6">
+                <div class="flex items-center justify-between mb-4">
+                    <span class="text-slate-100 font-medium">พยากรณ์วันที่:</span>
+                    <span class="text-white font-bold text-xl" id="selectedDate">หลังข้อมูลล่าสุด 1 วัน</span>
+                </div>
+                
+                <div class="bg-slate-800 bg-opacity-60 rounded-xl p-3 mb-4 border border-slate-600">
+                    <div class="text-sm text-slate-300 mb-1">ข้อมูลล่าสุด:</div>
+                    <div class="text-white font-semibold" id="lastDataDate">กำลังโหลด...</div>
+                </div>
+                
+                <!-- Prediction Slider -->
+                <div class="relative">
+                    <div class="mb-4">
+                        <input type="range" 
+                               min="1" 
+                               max="20" 
+                               value="1" 
+                               step="1"
+                               class="w-full h-3 bg-slate-700 rounded-lg appearance-none cursor-pointer slider"
+                               id="predictionSlider"
+                               onchange="updatePredictionFromSlider(this.value)"
+                               oninput="updatePredictionFromSlider(this.value)">
+                    </div>
+                    <div class="text-xs text-slate-300 text-center">
+                        เลื่อนแถบเพื่อเลือกจุดพยากรณ์ (แต่ละจุดห่างกัน 5 วัน)
+                    </div>
+                </div>
+                
+                <!-- Navigation Controls -->
+                <div class="flex items-center justify-center mt-4 space-x-4">
+                    <button onclick="changePredictionPoint(-1)" class="bg-white bg-opacity-20 hover:bg-opacity-30 text-white p-3 rounded-full transition-all duration-300">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                        </svg>
+                    </button>
+                    <div class="text-white font-semibold px-4" id="predictionPeriod">อีก 5 วัน</div>
+                    <button onclick="changePredictionPoint(1)" class="bg-white bg-opacity-20 hover:bg-opacity-30 text-white p-3 rounded-full transition-all duration-300">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Future Prediction Display -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-slate-800 bg-opacity-60 rounded-xl p-4 border border-slate-600">
+                    <div class="text-3xl mb-2">💧</div>
+                    <h3 class="text-white font-semibold mb-2">คุณภาพน้ำที่พยากรณ์</h3>
+                    <div class="space-y-2">
+                        <div class="flex justify-between">
+                            <span class="text-slate-300">TDS:</span>
+                            <span class="text-white font-bold" id="predictedTDS">-- ppm</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-300">อุณหภูมิ:</span>
+                            <span class="text-white font-bold" id="predictedTemp">--°C</span>
+                        </div>
+                        <div class="mt-2 text-xs text-slate-300" id="waterQualityTrend">รอข้อมูล...</div>
+                    </div>
+                </div>
+                
+                <div class="bg-slate-800 bg-opacity-60 rounded-xl p-4 border border-slate-600">
+                    <div class="text-3xl mb-2">🐟</div>
+                    <h3 class="text-white font-semibold mb-2">สุขภาพปลาที่พยากรณ์</h3>
+                    <div class="space-y-2">
+                        <div class="flex justify-between">
+                            <span class="text-slate-300">ความแข็งแรง:</span>
+                            <span class="text-green-300 font-bold" id="predictedStrength">--%</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-300">ความกระฉับกระเฉง:</span>
+                            <span class="text-green-300 font-bold" id="predictedActivity">--%</span>
+                        </div>
+                        <div class="mt-2 text-xs text-slate-300" id="fishHealthTrend">รอข้อมูล...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- AI Predictions Panel -->
+        <div class="glass-effect rounded-3xl p-6 shadow-2xl mb-8">
+            <h2 class="text-2xl font-semibold text-white mb-6 flex items-center">
+                🤖 การพยากรณ์ด้วย AI
+            </h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-slate-800 bg-opacity-60 rounded-xl p-4 border border-slate-600">
+                    <div class="text-3xl mb-2">🔮</div>
+                    <h3 class="text-white font-semibold mb-2">พยากรณ์ 24 ชั่วโมง</h3>
+                    <p class="text-slate-200 text-sm" id="prediction24h">กำลังวิเคราะห์ข้อมูล...</p>
+                </div>
+                
+                <div class="bg-slate-800 bg-opacity-60 rounded-xl p-4 border border-slate-600">
+                    <div class="text-3xl mb-2">📅</div>
+                    <h3 class="text-white font-semibold mb-2">แนะนำการดูแล</h3>
+                    <p class="text-slate-200 text-sm" id="careRecommendation">กำลังประมวลผล...</p>
+                </div>
+                
+                <div class="bg-slate-800 bg-opacity-60 rounded-xl p-4 border border-slate-600">
+                    <div class="text-3xl mb-2">⚠️</div>
+                    <h3 class="text-white font-semibold mb-2">การเตือนภัย</h3>
+                    <p class="text-green-300 text-sm" id="alertStatus">กำลังตรวจสอบ...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Data Analytics Panel -->
+        <div class="glass-effect rounded-3xl p-6 shadow-2xl">
+            <h2 class="text-2xl font-semibold text-white mb-6">📊 การวิเคราะห์ข้อมูล</h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                <div class="bg-slate-800 bg-opacity-60 rounded-xl p-4 text-center border border-slate-600">
+                    <div class="text-3xl mb-2">📈</div>
+                    <div class="text-slate-100 font-semibold">จำนวนข้อมูลทั้งหมด</div>
+                    <div class="text-green-300 font-bold text-2xl" id="totalRecords">0</div>
+                </div>
+                
+                <div class="bg-slate-800 bg-opacity-60 rounded-xl p-4 text-center border border-slate-600">
+                    <div class="text-3xl mb-2">📅</div>
+                    <div class="text-slate-100 font-semibold">ช่วงเวลาข้อมูล</div>
+                    <div class="text-blue-300 font-bold" id="dataRange">กำลังโหลด...</div>
+                </div>
+                
+                <div class="bg-slate-800 bg-opacity-60 rounded-xl p-4 text-center border border-slate-600">
+                    <div class="text-3xl mb-2">⚡</div>
+                    <div class="text-slate-100 font-semibold">ความถี่การอัพเดท</div>
+                    <div class="text-yellow-300 font-bold" id="updateFrequency">กำลังคำนวณ...</div>
+                </div>
+            </div>
+            
+            <div class="bg-slate-800 bg-opacity-60 rounded-xl p-4 h-64 flex items-center justify-center border border-slate-600">
+                <div class="text-center">
+                    <div class="text-4xl mb-4">📈</div>
+                    <p class="text-slate-100">กราฟแสดงแนวโน้มคุณภาพน้ำจาก Google Sheet</p>
+                    <div class="mt-4 flex justify-center space-x-2" id="chartBars">
+                        <!-- Chart bars will be generated dynamically -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Google Sheet configuration
+        const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxWbuRgRyd0uAzwwCy2TTTyBG58EanA7FRxT9wPJBlHmEpHJ6QuYdbyh4GgX4lm4Rl5kQ/exec';
+        let SHEET_DATA = [];
+        let LAST_DATA_DATE = null;
+        let currentPredictionPoint = 1;
+        let maxPredictionPoints = 20;
+        let daysPerPoint = 5;
+        let isLoading = false;
+        
+        // Water quality thresholds
+        const THRESHOLDS = {
+            tds: { min: 50, max: 300, optimal: [100, 200] },
+            temperature: { min: 22, max: 30, optimal: [24, 28] }
+        };
+
+        // Initialize the app with Google Sheet data
+        document.addEventListener('DOMContentLoaded', function() {
+            loadDataFromGoogleSheet();
+            setupPredictionControls();
+        });
+
+        // Load data from Google Sheet
+        async function loadDataFromGoogleSheet() {
+            if (isLoading) return;
+            showLoading(true);
+            const updateBtn = document.getElementById('updateBtn');
+            const refreshIcon = document.getElementById('refreshIcon');
+            const refreshText = document.getElementById('refreshText');
+            
+            try {
+                dataStatus.innerHTML = '⏳ กำลังโหลดข้อมูลจาก Google Sheet...';
+                dataStatus.className = 'mt-2 text-sm text-yellow-200';
+                
+                if (updateBtn) {
+                    refreshIcon.style.display = 'inline-block';
+                    refreshText.textContent = 'กำลังโหลด...';
+                    updateBtn.disabled = true;
+                }
+                
+                const response = await fetch(GOOGLE_SHEET_URL);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                if (!Array.isArray(data) || data.length === 0) {
+                    throw new Error('ไม่พบข้อมูลใน Google Sheet');
+                }
+                
+                // Process the data
+                SHEET_DATA = data.map(row => {
+                    // Handle different possible column names
+                    const timestamp = row.Timestamp || row.timestamp || row['Timestamp'];
+                    const tds = parseFloat(row['TDS (ppm)'] || row.TDS || row.tds || 0);
+                    const temperature = parseFloat(row['Temperature (°C)'] || row.Temperature || row.temperature || 0);
+                    
+                    return {
+                        timestamp: new Date(timestamp).toISOString(),
+                        tds: tds,
+                        temperature: temperature
+                    };
+                }).filter(row => row.tds > 0 && row.temperature > 0); // Filter out invalid data
+                
+                if (SHEET_DATA.length === 0) {
+                    throw new Error('ไม่พบข้อมูลที่ถูกต้องใน Google Sheet');
+                }
+                
+                // Sort by timestamp
+                SHEET_DATA.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+                
+                // Set last data date
+                LAST_DATA_DATE = new Date(SHEET_DATA[SHEET_DATA.length - 1].timestamp);
+                
+                dataStatus.innerHTML = `✅ โหลดข้อมูลสำเร็จ: ${SHEET_DATA.length} รายการจาก Google Sheet`;
+                dataStatus.className = 'mt-2 text-sm text-green-200';
+                
+                console.log(`📊 โหลดข้อมูลจาก Google Sheet: ${SHEET_DATA.length} รายการ`);
+                
+                updateDisplay();
+                
+            } catch (error) {
+                console.error('Error loading Google Sheet data:', error);
+                dataStatus.innerHTML = `❌ ไม่สามารถโหลดข้อมูลได้: ${error.message}`;
+                dataStatus.className = 'mt-2 text-sm text-red-200';
+                
+                // Fallback to empty data
+                SHEET_DATA = [];
+            } finally {
+                showLoading(false);
+                if (updateBtn) {
+                    refreshIcon.style.display = 'none';
+                    refreshText.textContent = '🔄 รีเฟรชข้อมูล';
+                    updateBtn.disabled = false;
+                }
+            }
+        }
+
+        // Refresh data from Google Sheet
+        function generateNewData() {
+            loadDataFromGoogleSheet();
+        }
+
+        // Update prediction from slider
+        function updatePredictionFromSlider(value) {
+            currentPredictionPoint = parseInt(value);
+            const days = currentPredictionPoint * daysPerPoint;
+            updatePredictionDisplay(days);
+        }
+
+        // Setup prediction controls
+        function setupPredictionControls() {
+            // Initial setup
+        }
+
+        // Change prediction point function for navigation buttons
+        function changePredictionPoint(direction) {
+            const newPoint = Math.max(1, Math.min(maxPredictionPoints, currentPredictionPoint + direction));
+            document.getElementById('predictionSlider').value = newPoint;
+            updatePredictionFromSlider(newPoint);
+        }
+
+        // Update all displays
+        function updateDisplay() {
+            if (SHEET_DATA.length === 0) return;
+            
+            const latestData = SHEET_DATA[SHEET_DATA.length - 1];
+            
+            updateWaterQuality(latestData);
+            updateFishHealth(latestData);
+            updatePredictionDisplay(5); // Start with 5 days prediction
+            updateAIPredictions(latestData);
+            updateLastUpdateTime();
+            updateDataAnalytics();
+            updateLastDataDateDisplay();
+        }
+
+        // Update prediction display for selected future day
+        function updatePredictionDisplay(predictionDays) {
+            // Update period display
+            let periodText = '';
+            if (predictionDays < 30) {
+                periodText = `อีก ${predictionDays} วัน`;
+            } else if (predictionDays < 365) {
+                const months = Math.floor(predictionDays / 30);
+                const remainingDays = predictionDays % 30;
+                if (remainingDays === 0) {
+                    periodText = `อีก ${months} เดือน`;
+                } else {
+                    periodText = `อีก ${months} เดือน ${remainingDays} วัน`;
+                }
+            } else {
+                const years = Math.floor(predictionDays / 365);
+                const remainingDays = predictionDays % 365;
+                periodText = `อีก ${years} ปี ${remainingDays} วัน`;
+            }
+            document.getElementById('predictionPeriod').textContent = periodText;
+
+            // Calculate prediction date
+            if (LAST_DATA_DATE) {
+                const predictionDate = new Date(LAST_DATA_DATE);
+                predictionDate.setDate(predictionDate.getDate() + predictionDays);
+                
+                const thaiMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+                                  'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+                
+                document.getElementById('selectedDate').textContent = 
+                    `${predictionDate.getDate()} ${thaiMonths[predictionDate.getMonth()]} ${predictionDate.getFullYear() + 543}`;
+            }
+
+            // Generate predictions
+            const predictions = generatePredictions(predictionDays);
+            updateFuturePredictions(predictions, predictionDays);
+        }
+
+        // Generate predictions based on Google Sheet data trends
+        function generatePredictions(daysAhead) {
+            if (SHEET_DATA.length === 0) return null;
+            
+            const latestData = SHEET_DATA[SHEET_DATA.length - 1];
+            const recentData = SHEET_DATA.slice(-10); // Last 10 readings
+            
+            // Calculate trends
+            const tdsValues = recentData.map(d => d.tds);
+            const tempValues = recentData.map(d => d.temperature);
+            
+            const tdsTrend = calculateTrend(tdsValues);
+            const tempTrend = calculateTrend(tempValues);
+            
+            // Predict future values with realistic constraints
+            let trendMultiplier = Math.max(0.1, 1 - (daysAhead / 365));
+            
+            let predictedTDS = latestData.tds + (tdsTrend * daysAhead * trendMultiplier);
+            let predictedTemp = latestData.temperature + (tempTrend * daysAhead * trendMultiplier);
+            
+            // Add seasonal and random variations
+            const seasonalTemp = Math.sin((daysAhead / 365) * 2 * Math.PI) * 1.5;
+            predictedTemp += seasonalTemp;
+            
+            // Add realistic variation
+            const variationFactor = Math.min(1, daysAhead / 30);
+            predictedTDS += (Math.random() - 0.5) * 15 * variationFactor;
+            predictedTemp += (Math.random() - 0.5) * 2 * variationFactor;
+            
+            // Apply constraints
+            predictedTDS = Math.max(80, Math.min(300, predictedTDS));
+            predictedTemp = Math.max(20, Math.min(32, predictedTemp));
+            
+            return {
+                water: {
+                    tds: Math.round(predictedTDS * 10) / 10,
+                    temperature: Math.round(predictedTemp * 10) / 10
+                },
+                trends: {
+                    tdsTrend: tdsTrend * trendMultiplier,
+                    tempTrend: tempTrend * trendMultiplier
+                }
+            };
+        }
+
+        // Calculate simple linear trend
+        function calculateTrend(values) {
+            if (values.length < 2) return 0;
+            
+            const n = values.length;
+            let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+            
+            for (let i = 0; i < n; i++) {
+                sumX += i;
+                sumY += values[i];
+                sumXY += i * values[i];
+                sumXX += i * i;
+            }
+            
+            const slope = (n * sumXY - sumX * sumY) / (n * sumXX - sumX * sumX);
+            return slope || 0;
+        }
+
+        // Update future predictions display
+        function updateFuturePredictions(predictions, daysAhead) {
+            if (!predictions) return;
+            
+            document.getElementById('predictedTDS').textContent = `${predictions.water.tds} ppm`;
+            document.getElementById('predictedTemp').textContent = `${predictions.water.temperature}°C`;
+            
+            // Calculate predicted fish health
+            const tds = predictions.water.tds;
+            const temp = predictions.water.temperature;
+            
+            let healthScore = 100;
+            const timeDecay = Math.min(40, daysAhead * 0.3);
+            healthScore -= timeDecay;
+            
+            if (tds < THRESHOLDS.tds.optimal[0] || tds > THRESHOLDS.tds.optimal[1]) {
+                healthScore -= 20 + (daysAhead * 0.2);
+            }
+            if (temp < THRESHOLDS.temperature.optimal[0] || temp > THRESHOLDS.temperature.optimal[1]) {
+                healthScore -= 15 + (daysAhead * 0.15);
+            }
+            
+            healthScore = Math.max(10, healthScore);
+            
+            document.getElementById('predictedStrength').textContent = `${Math.round(healthScore)}%`;
+            document.getElementById('predictedActivity').textContent = `${Math.round(Math.max(60, healthScore - 5))}%`;
+            
+            // Update trend indicators
+            let waterTrendText = '';
+            if (daysAhead > 90) {
+                waterTrendText = predictions.water.tds > 200 ? '⚠️ ระยะยาว: ต้องการการดูแลเพิ่มเติม' : '🔄 ระยะยาว: คาดว่าจะเสถียร';
+            } else if (daysAhead > 30) {
+                waterTrendText = '📊 ระยะกลาง: แนวโน้มค่อยๆ เปลี่ยนแปลง';
+            } else {
+                const tdsTrend = predictions.trends.tdsTrend;
+                if (Math.abs(tdsTrend) < 0.5) {
+                    waterTrendText = '➡️ แนวโน้มคงที่';
+                } else if (tdsTrend > 1) {
+                    waterTrendText = '📈 แนวโน้มเพิ่มขึ้น';
+                } else {
+                    waterTrendText = '📉 แนวโน้มลดลง';
+                }
+            }
+            
+            document.getElementById('waterQualityTrend').textContent = waterTrendText;
+            
+            // Fish health trend
+            let fishTrendText = '';
+            if (daysAhead > 90) {
+                if (healthScore >= 70) {
+                    fishTrendText = '🐠 ระยะยาว: ปลาจะค่อยๆ อ่อนแอลง';
+                } else {
+                    fishTrendText = '⚠️ ระยะยาว: สุขภาพจะเสื่อมลงมาก';
+                }
+            } else if (daysAhead > 30) {
+                fishTrendText = healthScore >= 75 ? '😐 ระยะกลาง: สุขภาพจะลดลงเล็กน้อย' : '😟 ระยะกลาง: ต้องเฝ้าระวังการเสื่อม';
+            } else {
+                if (healthScore >= 85) {
+                    fishTrendText = '😊 ยังคงแข็งแรงในระยะสั้น';
+                } else if (healthScore >= 70) {
+                    fishTrendText = '😐 เริ่มมีสัญญาณอ่อนแอ';
+                } else {
+                    fishTrendText = '😟 สุขภาพกำลังเสื่อมลง';
+                }
+            }
+            
+            document.getElementById('fishHealthTrend').textContent = fishTrendText;
+        }
+
+        // Update water quality display
+        function updateWaterQuality(data) {
+            document.getElementById('tdsValue').textContent = data.tds;
+            updateQualityIndicator('tdsIndicator', data.tds, THRESHOLDS.tds);
+            
+            document.getElementById('tempValue').textContent = `${data.temperature}°C`;
+            updateQualityIndicator('tempIndicator', data.temperature, THRESHOLDS.temperature);
+        }
+
+        // Update quality indicator position
+        function updateQualityIndicator(elementId, value, threshold) {
+            const indicator = document.getElementById(elementId);
+            let position;
+            
+            if (value <= threshold.optimal[0]) {
+                position = (value - threshold.min) / (threshold.optimal[0] - threshold.min) * 50;
+            } else if (value <= threshold.optimal[1]) {
+                position = 50 + (value - threshold.optimal[0]) / (threshold.optimal[1] - threshold.optimal[0]) * 0;
+            } else {
+                position = 50 + (value - threshold.optimal[1]) / (threshold.max - threshold.optimal[1]) * 50;
+            }
+            
+            position = Math.max(0, Math.min(100, position));
+            indicator.style.left = `${position}%`;
+        }
+
+        // Update fish health based on water quality
+        function updateFishHealth(data) {
+            const tds = data.tds;
+            const temp = data.temperature;
+            
+            let healthScore = 100;
+            
+            if (tds < THRESHOLDS.tds.optimal[0] || tds > THRESHOLDS.tds.optimal[1]) {
+                healthScore -= 20;
+            }
+            if (tds > 250) {
+                healthScore -= 30;
+            }
+            
+            if (temp < THRESHOLDS.temperature.optimal[0] || temp > THRESHOLDS.temperature.optimal[1]) {
+                healthScore -= 15;
+            }
+            if (temp < 22 || temp > 30) {
+                healthScore -= 25;
+            }
+            
+            healthScore = Math.max(0, healthScore);
+            
+            const fishFace = document.getElementById('fishFace');
+            const fishStatus = document.getElementById('fishStatus');
+            const fishHealth = document.getElementById('fishHealth');
+            const strengthLevel = document.getElementById('strengthLevel');
+            const activityLevel = document.getElementById('activityLevel');
+            
+            if (healthScore >= 80) {
+                fishFace.textContent = '😊';
+                fishStatus.textContent = 'ปลาแข็งแรงดี';
+                fishHealth.textContent = 'สุขภาพดีเยี่ยม';
+                strengthLevel.textContent = `${Math.round(healthScore)}%`;
+                activityLevel.textContent = `${Math.max(85, Math.round(healthScore - 5))}%`;
+            } else if (healthScore >= 60) {
+                fishFace.textContent = '😐';
+                fishStatus.textContent = 'ปลาสุขภาพปานกลาง';
+                fishHealth.textContent = 'ควรเฝ้าระวัง';
+                strengthLevel.textContent = `${Math.round(healthScore)}%`;
+                activityLevel.textContent = `${Math.max(60, Math.round(healthScore - 10))}%`;
+            } else {
+                fishFace.textContent = '😟';
+                fishStatus.textContent = 'ปลาไม่สบาย';
+                fishHealth.textContent = 'ต้องดูแลเร่งด่วน';
+                strengthLevel.textContent = `${Math.round(healthScore)}%`;
+                activityLevel.textContent = `${Math.max(40, Math.round(healthScore - 15))}%`;
+            }
+        }
+
+        // Update AI predictions
+        function updateAIPredictions(data) {
+            const tds = data.tds;
+            const temp = data.temperature;
+            
+            let prediction24h = '';
+            let careRecommendation = '';
+            let alertStatus = '';
+            
+            if (tds > 200) {
+                prediction24h = 'ระดับ TDS สูงขึ้น ควรเปลี่ยนน้ำภายใน 24 ชั่วโมง';
+            } else if (temp > 28) {
+                prediction24h = 'อุณหภูมิสูง ควรเพิ่มการระบายอากาศและลดแสง';
+            } else {
+                prediction24h = 'คุณภาพน้ำจะยังคงอยู่ในระดับดี แนะนำให้ติดตามต่อไป';
+            }
+            
+            if (tds > 220) {
+                careRecommendation = 'TDS สูง ควรเปลี่ยนน้ำ 30% และทำความสะอาดตัวกรอง';
+            } else if (temp > 28) {
+                careRecommendation = 'อุณหภูมิสูง ควรเพิ่มการระบายอากาศและลดการให้อาหาร';
+            } else {
+                careRecommendation = 'ควรเปลี่ยนน้ำ 25% ทุกสัปดาห์ และทำความสะอาดตัวกรอง';
+            }
+            
+            if (tds > 250 || temp > 30 || temp < 22) {
+                alertStatus = '⚠️ พบความผิดปกติ! ต้องดำเนินการแก้ไขทันที';
+            } else if (tds > 200 || temp > 28 || temp < 24) {
+                alertStatus = '⚡ ควรเฝ้าระวัง มีแนวโน้มเสื่อมลง';
+            } else {
+                alertStatus = '✅ ไม่มีสิ่งผิดปกติ ระบบทำงานปกติ';
+            }
+            
+            document.getElementById('prediction24h').textContent = prediction24h;
+            document.getElementById('careRecommendation').textContent = careRecommendation;
+            document.getElementById('alertStatus').textContent = alertStatus;
+        }
+
+        // Update last update time
+        function updateLastUpdateTime() {
+            const now = new Date();
+            const timeString = now.toLocaleString('th-TH');
+            document.getElementById('lastUpdate').textContent = `อัพเดทล่าสุด: ${timeString}`;
+        }
+
+        // Update last data date display
+        function updateLastDataDateDisplay() {
+            if (LAST_DATA_DATE) {
+                const thaiMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+                                  'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+                
+                const dateStr = `${LAST_DATA_DATE.getDate()} ${thaiMonths[LAST_DATA_DATE.getMonth()]} ${LAST_DATA_DATE.getFullYear() + 543}`;
+                const timeStr = LAST_DATA_DATE.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+                
+                document.getElementById('lastDataDate').textContent = `${dateStr} เวลา ${timeStr}`;
+            }
+        }
+
+        // Update data analytics display
+        function updateDataAnalytics() {
+            document.getElementById('totalRecords').textContent = SHEET_DATA.length;
+            
+            if (SHEET_DATA.length > 0) {
+                const dates = SHEET_DATA.map(d => new Date(d.timestamp));
+                const minDate = new Date(Math.min(...dates));
+                const maxDate = new Date(Math.max(...dates));
+                
+                const dateRange = `${minDate.getDate()}/${minDate.getMonth() + 1} - ${maxDate.getDate()}/${maxDate.getMonth() + 1}`;
+                document.getElementById('dataRange').textContent = dateRange;
+                
+                const timeSpan = (maxDate - minDate) / (1000 * 60 * 60);
+                const frequency = timeSpan > 0 ? (SHEET_DATA.length / timeSpan).toFixed(1) : '0';
+                document.getElementById('updateFrequency').textContent = `${frequency} ครั้ง/ชั่วโมง`;
+                
+                generateChartBars();
+            }
+        }
+
+        // Generate chart bars from Google Sheet data
+        function generateChartBars() {
+            const chartBars = document.getElementById('chartBars');
+            chartBars.innerHTML = '';
+            
+            // Group data by day and calculate averages
+            const dailyAverages = {};
+            SHEET_DATA.forEach(record => {
+                const day = new Date(record.timestamp).getDate();
+                if (!dailyAverages[day]) {
+                    dailyAverages[day] = { tds: [], temp: [] };
+                }
+                dailyAverages[day].tds.push(record.tds);
+                dailyAverages[day].temp.push(record.temperature);
+            });
+            
+            // Create bars for last 7 days
+            const days = Object.keys(dailyAverages).sort((a, b) => b - a).slice(0, 7).reverse();
+            
+            days.forEach(day => {
+                const avgTDS = dailyAverages[day].tds.reduce((a, b) => a + b, 0) / dailyAverages[day].tds.length;
+                const avgTemp = dailyAverages[day].temp.reduce((a, b) => a + b, 0) / dailyAverages[day].temp.length;
+                
+                let barColor = 'bg-green-400';
+                if (avgTDS > 200 || avgTemp > 28 || avgTemp < 24) {
+                    barColor = 'bg-red-400';
+                } else if (avgTDS > 150 || avgTemp > 27 || avgTemp < 25) {
+                    barColor = 'bg-yellow-400';
+                }
+                
+                const height = Math.max(20, Math.min(40, (avgTDS / 300) * 40));
+                
+                const bar = document.createElement('div');
+                bar.className = `w-4 mx-1 ${barColor} rounded transition-all duration-300 hover:scale-110`;
+                bar.style.height = `${height}px`;
+                bar.title = `วันที่ ${day}: TDS ${avgTDS.toFixed(1)} ppm, อุณหภูมิ ${avgTemp.toFixed(1)}°C`;
+                bar.setAttribute('data-tooltip', bar.title);
+                
+                chartBars.appendChild(bar);
+            });
+        }
+
+        // Auto-refresh data every 5 minutes
+        setInterval(() => {
+            loadDataFromGoogleSheet();
+        }, 300000); // 5 minutes
+
+        function showLoading(show) {
+            document.getElementById('loadingOverlay').style.display = show ? 'flex' : 'none';
+        }
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'97934640e1947331',t:'MTc1Njg4MTgyMy4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
